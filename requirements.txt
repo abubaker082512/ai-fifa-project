@@ -1,0 +1,29 @@
+# AI FIFA Model - Python Dependencies
+# Install with: pip install -r requirements.txt
+
+# Core Machine Learning
+torch>=2.0.0
+numpy>=1.24.0
+
+# Data Processing
+pandas>=2.0.0
+
+# Computer Vision
+opencv-python>=4.8.0
+mss>=9.0.0
+
+# Controller Input
+vgamepad>=0.0.8
+pywin32>=306
+
+# Web Dashboard
+flask>=3.0.0
+flask-socketio>=5.3.0
+python-socketio>=5.10.0
+
+# Utilities (usually pre-installed)
+argparse
+
+# Optional but recommended
+# tensorboard  # For training visualization
+# matplotlib   # For data analysis

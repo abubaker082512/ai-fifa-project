@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI FIFA Dashboard</title>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+
+        .header h1 {
+            color: #667eea;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .controls {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+
+        .control-group {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .btn-start {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-start:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-stop {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+
+        .btn-stop:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(245, 87, 108, 0.4);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .input-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .input-group label {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .input-group input, .input-group select {
+            padding: 10px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 0.95em;
+            transition: border-color 0.3s ease;
+        }
+
+        .input-group input:focus, .input-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+            animation: pulse 2s infinite;
+        }
+
+        .status-running {
+            background: #4caf50;
+        }
+
+        .status-stopped {
+            background: #f44336;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            color: #666;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stat-value {
+            font-size: 2.5em;
+            font-weight: 700;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .stat-unit {
+            font-size: 0.5em;
+            color: #999;
+        }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .chart-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+
+        .chart-title {
+            font-size: 1.3em;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 20px;
+        }
+
+        .log-container {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .log-entry {
+            padding: 10px;
+            margin-bottom: 8px;
+            border-radius: 8px;
+            font-size: 0.9em;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .log-info {
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+
+        .log-success {
+            background: #e8f5e9;
+            color: #388e3c;
+        }
+
+        .log-warning {
+            background: #fff3e0;
+            color: #f57c00;
+        }
+
+        .log-error {
+            background: #ffebee;
+            color: #d32f2f;
+        }
+
+        .current-action {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+
+        .action-display {
+            font-size: 3em;
+            font-weight: 700;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin: 15px 0;
+        }
+
+        .confidence-bar {
+            width: 100%;
+            height: 30px;
+            background: #e0e0e0;
+            border-radius: 15px;
+            overflow: hidden;
+            margin-top: 15px;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1>🎮 AI FIFA Dashboard</h1>
+            <p>Real-time monitoring and control for autonomous FIFA gameplay</p>
+        </div>
+
+        <!-- Controls -->
+        <div class="controls">
+            <div class="control-group">
+                <button id="startBtn" class="btn btn-start" onclick="startSystem()">
+                    ▶ Start System
+                </button>
+                <button id="stopBtn" class="btn btn-stop" onclick="stopSystem()" disabled>
+                    ⏹ Stop System
+                </button>
+                
+                <div class="input-group">
+                    <label for="modelPath">Model:</label>
+                    <input type="text" id="modelPath" value="models/trained_model.pt" style="width: 250px;">
+                </div>
+                
+                <div class="input-group">
+                    <label for="device">Device:</label>
+                    <select id="device">
+                        <option value="cpu">CPU</option>
+                        <option value="cuda">GPU (CUDA)</option>
+                    </select>
+                </div>
+                
+                <div style="margin-left: auto;">
+                    <span class="status-indicator status-stopped" id="statusIndicator"></span>
+                    <span id="statusText">Stopped</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Current Action -->
+        <div class="current-action">
+            <div class="stat-label">Current Action</div>
+            <div class="action-display" id="currentAction">Waiting...</div>
+            <div class="confidence-bar">
+                <div class="confidence-fill" id="confidenceBar" style="width: 0%">0%</div>
+            </div>
+        </div>
+
+        <!-- Stats Grid -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">FPS</div>
+                <div class="stat-value" id="fps">0<span class="stat-unit">fps</span></div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Total Frames</div>
+                <div class="stat-value" id="totalFrames">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Uptime</div>
+                <div class="stat-value" id="uptime">0<span class="stat-unit">s</span></div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Heartbeats</div>
+                <div class="stat-value" id="heartbeats">0</div>
+            </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="charts-grid">
+            <div class="chart-card">
+                <div class="chart-title">Action Distribution</div>
+                <canvas id="actionChart"></canvas>
+            </div>
+            <div class="chart-card">
+                <div class="chart-title">FPS Over Time</div>
+                <canvas id="fpsChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Log -->
+        <div class="log-container" id="logContainer">
+            <div class="chart-title">System Log</div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+        let actionChart, fpsChart;
+        let fpsHistory = [];
+        const maxFpsHistory = 30;
+
+        // Initialize charts
+        function initCharts() {
+            // Action distribution chart
+            const actionCtx = document.getElementById('actionChart').getContext('2d');
+            actionChart = new Chart(actionCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['Pass', 'Shoot', 'Dribble', 'Tackle', 'Forward', 'Backward', 'Left', 'Right', 'Sprint', 'Skill'],
+                    datasets: [{
+                        label: 'Action Count',
+                        data: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                        backgroundColor: 'rgba(102, 126, 234, 0.6)',
+                        borderColor: 'rgba(102, 126, 234, 1)',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+
+            // FPS chart
+            const fpsCtx = document.getElementById('fpsChart').getContext('2d');
+            fpsChart = new Chart(fpsCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'FPS',
+                        data: [],
+                        borderColor: 'rgba(118, 75, 162, 1)',
+                        backgroundColor: 'rgba(118, 75, 162, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 35
+                        }
+                    }
+                }
+            });
+        }
+
+        // Socket event handlers
+        socket.on('connect', () => {
+            addLog('Connected to dashboard', 'info');
+        });
+
+        socket.on('status', (data) => {
+            addLog(data.message, data.type);
+        });
+
+        socket.on('update', (data) => {
+            // Update stats
+            document.getElementById('fps').innerHTML = `${data.fps}<span class="stat-unit">fps</span>`;
+            document.getElementById('totalFrames').textContent = data.total_frames;
+            document.getElementById('uptime').innerHTML = `${data.uptime}<span class="stat-unit">s</span>`;
+            document.getElementById('heartbeats').textContent = data.heartbeats;
+            
+            // Update current action
+            document.getElementById('currentAction').textContent = data.current_action;
+            const confidencePercent = Math.round(data.confidence * 100);
+            document.getElementById('confidenceBar').style.width = `${confidencePercent}%`;
+            document.getElementById('confidenceBar').textContent = `${confidencePercent}%`;
+            
+            // Update action chart
+            const actionCounts = Object.values(data.action_counts);
+            actionChart.data.datasets[0].data = actionCounts;
+            actionChart.update();
+            
+            // Update FPS chart
+            fpsHistory.push(data.fps);
+            if (fpsHistory.length > maxFpsHistory) {
+                fpsHistory.shift();
+            }
+            fpsChart.data.labels = Array.from({length: fpsHistory.length}, (_, i) => i);
+            fpsChart.data.datasets[0].data = fpsHistory;
+            fpsChart.update();
+        });
+
+        // Control functions
+        async function startSystem() {
+            const modelPath = document.getElementById('modelPath').value;
+            const device = document.getElementById('device').value;
+            
+            const response = await fetch('/api/start', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({model_path: modelPath, device: device})
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                document.getElementById('startBtn').disabled = true;
+                document.getElementById('stopBtn').disabled = false;
+                document.getElementById('statusIndicator').className = 'status-indicator status-running';
+                document.getElementById('statusText').textContent = 'Running';
+                addLog('System started', 'success');
+            } else {
+                addLog(result.message, 'error');
+            }
+        }
+
+        async function stopSystem() {
+            const response = await fetch('/api/stop', {method: 'POST'});
+            const result = await response.json();
+            
+            if (result.success) {
+                document.getElementById('startBtn').disabled = false;
+                document.getElementById('stopBtn').disabled = true;
+                document.getElementById('statusIndicator').className = 'status-indicator status-stopped';
+                document.getElementById('statusText').textContent = 'Stopped';
+                addLog('System stopped', 'info');
+            }
+        }
+
+        function addLog(message, type) {
+            const logContainer = document.getElementById('logContainer');
+            const entry = document.createElement('div');
+            entry.className = `log-entry log-${type}`;
+            const timestamp = new Date().toLocaleTimeString();
+            entry.textContent = `[${timestamp}] ${message}`;
+            logContainer.appendChild(entry);
+            logContainer.scrollTop = logContainer.scrollHeight;
+        }
+
+        // Initialize on load
+        window.onload = () => {
+            initCharts();
+            addLog('Dashboard loaded', 'info');
+        };
+    </script>
+</body>
+</html>
